@@ -64,6 +64,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: npm run build
       - run: npm run web:install
       - run: npm run web:build
       - run: npm --prefix e2e ci
