@@ -1,0 +1,44 @@
+{
+  "name": "workflowarchitect",
+  "version": "1.0.0",
+  "description": "Design approval workflows, prove them with a compiler and a seeded simulator, review and publish them, then run them with human tasks, timers and an audit trail.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "workflowarchitect": "dist/src/cli/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "npm run build && node --test \"dist/tests/**/*.test.js\"",
+    "check": "npm run lint && npm test",
+    "demo": "npm run build && node dist/src/cli/main.js demo",
+    "serve": "npm run build && node dist/src/cli/main.js serve",
+    "seed-history": "npm run build && node dist/src/cli/main.js seed-history",
+    "web:install": "npm --prefix apps/web ci",
+    "web:build": "npm --prefix apps/web run build",
+    "e2e": "node e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.20.8",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  },
+  "keywords": [
+    "workflow",
+    "bpmn",
+    "process-mining",
+    "simulation",
+    "approval",
+    "typescript",
+    "angular"
+  ]
+}

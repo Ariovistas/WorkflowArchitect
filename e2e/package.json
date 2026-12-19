@@ -1,0 +1,13 @@
+{
+  "name": "workflowarchitect-e2e",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "playwright test",
+    "screenshots": "playwright test --project=screenshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

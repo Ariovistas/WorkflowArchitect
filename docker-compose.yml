@@ -1,0 +1,26 @@
+# docker compose up --build   then open http://localhost:4170
+# Copy .env.example to .env first and pick your own demo password.
+services:
+  workflowarchitect:
+    build: .
+    image: workflowarchitect:1.0.0
+    ports:
+      - "127.0.0.1:4170:4170"
+    environment:
+      WA_DEMO_PASSWORD: ${WA_DEMO_PASSWORD:?Set WA_DEMO_PASSWORD in .env}
+      WA_SEED_HISTORY: ${WA_SEED_HISTORY:-1}
+      WA_DEMO_HINTS: ${WA_DEMO_HINTS:-1}
+      WA_SECURE_COOKIES: ${WA_SECURE_COOKIES:-0}
+    volumes:
+      - wa-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  wa-data:

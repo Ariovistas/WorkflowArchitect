@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "id": "expense",
+  "title": "Expense claim (partner file)",
+  "variables": [
+    {
+      "name": "claimant",
+      "type": "string",
+      "maxLength": 80,
+      "input": true
+    },
+    {
+      "name": "total",
+      "type": "integer",
+      "min": 1,
+      "max": 1000000
+    },
+    {
+      "name": "decision",
+      "type": "enum",
+      "values": [
+        "approved",
+        "rejected"
+      ]
+    },
+    {
+      "name": "paid",
+      "type": "boolean"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Claim raised",
+      "config": {}
+    },
+    {
+      "id": "submit",
+      "kind": "human",
+      "label": "Enter claim",
+      "config": {
+        "role": "requester",
+        "form": {
+          "fields": [
+            {
+              "variable": "total",
+              "label": "Total (whole currency units)",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "size",
+      "kind": "xorSplit",
+      "label": "Small claim?",
+      "config": {},
+      "pairId": "sizeJoin"
+    },
+    {
+      "id": "managerCheck",
+      "kind": "human",
+      "label": "Manager check",
+      "config": {
+        "role": "manager",
+        "form": {
+          "fields": [
+            {
+              "variable": "decision",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "financeCheck",
+      "kind": "human",
+      "label": "Finance check",
+      "config": {
+        "role": "finance",
+        "form": {
+          "fields": [
+            {
+              "variable": "decision",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sizeJoin",
+      "kind": "xorJoin",
+      "label": "Checked",
+      "config": {},
+      "pairId": "size"
+    },
+    {
+      "id": "markPaid",
+      "kind": "assignment",
+      "label": "Mark as paid",
+      "config": {
+        "assign": [
+          {
+            "target": "paid",
+            "expr": {
+              "k": "bin",
+              "op": "eq",
+              "left": {
+                "k": "var",
+                "name": "decision"
+              },
+              "right": {
+                "k": "lit",
+                "value": "approved"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "label": "Claim closed",
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "f_start",
+      "from": "start",
+      "to": "submit"
+    },
+    {
+      "id": "f_submit",
+      "from": "submit",
+      "to": "size"
+    },
+    {
+      "id": "f_small",
+      "from": "size",
+      "to": "managerCheck",
+      "condition": {
+        "k": "bin",
+        "op": "le",
+        "left": {
+          "k": "var",
+          "name": "total"
+        },
+        "right": {
+          "k": "lit",
+          "value": 500
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "f_big",
+      "from": "size",
+      "to": "financeCheck",
+      "isDefault": true
+    },
+    {
+      "id": "f_m",
+      "from": "managerCheck",
+      "to": "sizeJoin"
+    },
+    {
+      "id": "f_f",
+      "from": "financeCheck",
+      "to": "sizeJoin"
+    },
+    {
+      "id": "f_pay",
+      "from": "sizeJoin",
+      "to": "markPaid"
+    },
+    {
+      "id": "f_end",
+      "from": "markPaid",
+      "to": "end"
+    }
+  ],
+  "lanes": [],
+  "layout": [
+    {
+      "nodeId": "start",
+      "x": 40,
+      "y": 120,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "nodeId": "submit",
+      "x": 130,
+      "y": 110,
+      "width": 140,
+      "height": 60
+    },
+    {
+      "nodeId": "size",
+      "x": 320,
+      "y": 115,
+      "width": 50,
+      "height": 50
+    },
+    {
+      "nodeId": "managerCheck",
+      "x": 420,
+      "y": 20,
+      "width": 140,
+      "height": 60
+    },
+    {
+      "nodeId": "financeCheck",
+      "x": 420,
+      "y": 200,
+      "width": 140,
+      "height": 60
+    },
+    {
+      "nodeId": "sizeJoin",
+      "x": 610,
+      "y": 115,
+      "width": 50,
+      "height": 50
+    },
+    {
+      "nodeId": "markPaid",
+      "x": 40,
+      "y": 400,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "end",
+      "x": 220,
+      "y": 400,
+      "width": 44,
+      "height": 44
+    }
+  ]
+}

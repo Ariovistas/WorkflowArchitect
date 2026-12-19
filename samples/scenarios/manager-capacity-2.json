@@ -1,0 +1,45 @@
+{
+  "name": "Manager capacity 2",
+  "seed": 7,
+  "replications": 5,
+  "horizonMs": 604800000,
+  "arrivals": {
+    "kind": "interval",
+    "count": 100,
+    "gap": {
+      "kind": "uniform",
+      "minMs": 1200000,
+      "maxMs": 7440000
+    }
+  },
+  "capacities": {
+    "requester": 10,
+    "manager": 2,
+    "finance": 1
+  },
+  "durations": {
+    "request": {
+      "kind": "uniform",
+      "minMs": 300000,
+      "maxMs": 900000
+    },
+    "managerApproval": {
+      "kind": "triangular",
+      "minMs": 1800000,
+      "modeMs": 3600000,
+      "maxMs": 10800000
+    },
+    "financeApproval": {
+      "kind": "triangular",
+      "minMs": 1200000,
+      "modeMs": 2700000,
+      "maxMs": 7200000
+    }
+  },
+  "branchWeights": {
+    "e_to_manager": 0.7,
+    "e_to_finance": 0.3,
+    "e_approved": 0.8,
+    "e_rejected": 0.2
+  }
+}

@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+apps/web/node_modules
+apps/web/dist
+apps/web/.angular
+dist
+docs
+e2e
+.env
+.workflowarchitect-data
+workflowarchitect-demo-out
+*.log

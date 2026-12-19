@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:wa="urn:ariovistas:workflowarchitect:bpmn-extension:1" id="Definitions_leave-request" targetNamespace="urn:ariovistas:workflowarchitect:bpmn-extension:1">
+  <bpmn:process id="Process_leave_request" name="Leave request" isExecutable="true">
+    <bpmn:extensionElements>
+      <wa:model id="leave-request" schemaVersion="1"/>
+      <wa:variables>
+        <wa:variable name="employee" type="string" maxLength="80" input="true"/>
+        <wa:variable name="days" type="integer" min="1" max="30"/>
+        <wa:variable name="kind" type="enum" values="[&quot;annual&quot;,&quot;study&quot;,&quot;unpaid&quot;]"/>
+        <wa:variable name="approval" type="enum" values="[&quot;approved&quot;,&quot;rejected&quot;]"/>
+        <wa:variable name="booked" type="boolean"/>
+      </wa:variables>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_leave-request">
+      <bpmn:lane id="staff" name="Staff">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>details</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="managers" name="Managers">
+        <bpmn:flowNodeRef>approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>approved</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>approvedJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="hr" name="People team">
+        <bpmn:flowNodeRef>coolOff</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>book</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="Leave requested">
+      <bpmn:extensionElements>
+        <wa:node kind="start"/>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>e_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="details" name="Enter leave details">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="requester">
+          <wa:field variable="days" label="Working days" required="true"/>
+          <wa:field variable="kind" label="Leave type" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_start</bpmn:incoming>
+      <bpmn:outgoing>e_details</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="approve" name="Manager approval">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="manager">
+          <wa:field variable="approval" label="Decision" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_details</bpmn:incoming>
+      <bpmn:outgoing>e_decided</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="approved" name="Approved?" gatewayDirection="Diverging" default="e_no">
+      <bpmn:extensionElements>
+        <wa:node kind="xorSplit" pairId="approvedJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_decided</bpmn:incoming>
+      <bpmn:outgoing>e_yes</bpmn:outgoing>
+      <bpmn:outgoing>e_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="coolOff" name="Cool-off window">
+      <bpmn:extensionElements>
+        <wa:node kind="delay"/>
+        <wa:delay durationMs="60000"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_yes</bpmn:incoming>
+      <bpmn:outgoing>e_cooled</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="book" name="Book in team calendar">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="booked" text="true">{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:true}</wa:assign>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_cooled</bpmn:incoming>
+      <bpmn:outgoing>e_booked</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="approvedJoin" name="Decided" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="xorJoin" pairId="approved"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_no</bpmn:incoming>
+      <bpmn:incoming>e_booked</bpmn:incoming>
+      <bpmn:outgoing>e_closed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="end" name="Request closed">
+      <bpmn:extensionElements>
+        <wa:node kind="end"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_closed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="e_start" sourceRef="start" targetRef="details"/>
+    <bpmn:sequenceFlow id="e_details" sourceRef="details" targetRef="approve"/>
+    <bpmn:sequenceFlow id="e_decided" sourceRef="approve" targetRef="approved"/>
+    <bpmn:sequenceFlow id="e_yes" sourceRef="approved" targetRef="coolOff">
+      <bpmn:extensionElements><wa:guard priority="1">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;approval&quot;},&quot;op&quot;:&quot;eq&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:&quot;approved&quot;}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>approval == &quot;approved&quot;</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_no" sourceRef="approved" targetRef="approvedJoin"/>
+    <bpmn:sequenceFlow id="e_cooled" sourceRef="coolOff" targetRef="book"/>
+    <bpmn:sequenceFlow id="e_booked" sourceRef="book" targetRef="approvedJoin"/>
+    <bpmn:sequenceFlow id="e_closed" sourceRef="approvedJoin" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_leave-request">
+    <bpmndi:BPMNPlane id="Plane_leave-request" bpmnElement="Process_leave_request">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start"><dc:Bounds x="30" y="60" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_details" bpmnElement="details"><dc:Bounds x="110" y="54" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_approve" bpmnElement="approve"><dc:Bounds x="290" y="54" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_approved" bpmnElement="approved"><dc:Bounds x="470" y="52" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_coolOff" bpmnElement="coolOff"><dc:Bounds x="570" y="160" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_book" bpmnElement="book"><dc:Bounds x="740" y="160" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_approvedJoin" bpmnElement="approvedJoin"><dc:Bounds x="910" y="52" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_end" bpmnElement="end"><dc:Bounds x="1010" y="60" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_e_start" bpmnElement="e_start"><di:waypoint x="74" y="82"/><di:waypoint x="110" y="82"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_details" bpmnElement="e_details"><di:waypoint x="242" y="82"/><di:waypoint x="290" y="82"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_decided" bpmnElement="e_decided"><di:waypoint x="422" y="82"/><di:waypoint x="470" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_yes" bpmnElement="e_yes"><di:waypoint x="526" y="80"/><di:waypoint x="570" y="188"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_no" bpmnElement="e_no"><di:waypoint x="526" y="80"/><di:waypoint x="910" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_cooled" bpmnElement="e_cooled"><di:waypoint x="702" y="188"/><di:waypoint x="740" y="188"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_booked" bpmnElement="e_booked"><di:waypoint x="872" y="188"/><di:waypoint x="910" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_closed" bpmnElement="e_closed"><di:waypoint x="966" y="80"/><di:waypoint x="1010" y="82"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

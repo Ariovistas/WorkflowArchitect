@@ -1,0 +1,104 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Lint, unit and API tests, demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Demo walkthrough
+        run: node dist/src/cli/main.js demo --out demo-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-output
+          path: demo-out
+          retention-days: 7
+
+  web:
+    name: Studio build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run web:install
+      - run: npm run web:build
+
+  e2e:
+    name: Browser tests
+    needs: [core, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run web:install
+      - run: npm run web:build
+      - run: npm --prefix e2e ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/out
+          retention-days: 7
+
+  docker:
+    name: Container image
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t workflowarchitect:ci .
+      - name: Smoke test
+        env:
+          WA_DEMO_PASSWORD: ci-demo-password-not-secret
+        run: |
+          docker run -d --name wa -p 127.0.0.1:4170:4170 \
+            -e WA_DEMO_PASSWORD -e WA_SEED_HISTORY=1 workflowarchitect:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4170/api/v1/health/ready; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4170/api/v1/health/ready
+          curl -fsS http://127.0.0.1:4170/ | grep -qi workflowarchitect
+          test "$(docker inspect -f '{{.Config.User}}' wa)" = "wa"
+      - name: Logs
+        if: always()
+        run: docker logs wa || true

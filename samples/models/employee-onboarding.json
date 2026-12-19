@@ -1,0 +1,424 @@
+{
+  "schemaVersion": 1,
+  "id": "employee-onboarding",
+  "title": "Employee onboarding",
+  "variables": [
+    {
+      "name": "starter",
+      "type": "string",
+      "maxLength": 80,
+      "input": true
+    },
+    {
+      "name": "startDate",
+      "type": "string",
+      "maxLength": 10,
+      "input": true
+    },
+    {
+      "name": "team",
+      "type": "enum",
+      "values": [
+        "platform",
+        "design",
+        "sales",
+        "support"
+      ]
+    },
+    {
+      "name": "laptop",
+      "type": "enum",
+      "values": [
+        "standard-14",
+        "performance-16"
+      ]
+    },
+    {
+      "name": "accountsReady",
+      "type": "boolean"
+    },
+    {
+      "name": "deskReady",
+      "type": "boolean"
+    },
+    {
+      "name": "welcomeSent",
+      "type": "boolean"
+    },
+    {
+      "name": "needsPlan",
+      "type": "boolean"
+    },
+    {
+      "name": "planWeeks",
+      "type": "integer",
+      "min": 1,
+      "max": 26
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Offer accepted",
+      "laneId": "hr"
+    },
+    {
+      "id": "profile",
+      "kind": "human",
+      "label": "Complete starter profile",
+      "laneId": "hr",
+      "config": {
+        "role": "hr",
+        "form": {
+          "fields": [
+            {
+              "variable": "team",
+              "label": "Team",
+              "required": true
+            },
+            {
+              "variable": "laptop",
+              "label": "Laptop model",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "setup",
+      "kind": "andSplit",
+      "label": "Prepare in parallel",
+      "pairId": "setupJoin",
+      "laneId": "hr"
+    },
+    {
+      "id": "accounts",
+      "kind": "human",
+      "label": "Create accounts",
+      "laneId": "it",
+      "config": {
+        "role": "it",
+        "form": {
+          "fields": [
+            {
+              "variable": "accountsReady",
+              "label": "Accounts created",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "desk",
+      "kind": "human",
+      "label": "Prepare desk and badge",
+      "laneId": "facilities",
+      "config": {
+        "role": "facilities",
+        "form": {
+          "fields": [
+            {
+              "variable": "deskReady",
+              "label": "Desk ready",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "welcomeWindow",
+      "kind": "delay",
+      "label": "Welcome window (2 min demo)",
+      "laneId": "hr",
+      "config": {
+        "durationMs": 120000
+      }
+    },
+    {
+      "id": "welcomePack",
+      "kind": "assignment",
+      "label": "Mark welcome pack sent",
+      "laneId": "hr",
+      "config": {
+        "assign": [
+          {
+            "target": "welcomeSent",
+            "expr": {
+              "k": "lit",
+              "value": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "setupJoin",
+      "kind": "andJoin",
+      "label": "Ready for day one",
+      "pairId": "setup",
+      "laneId": "hr"
+    },
+    {
+      "id": "checkIn",
+      "kind": "human",
+      "label": "Manager check-in",
+      "laneId": "managers",
+      "config": {
+        "role": "manager",
+        "form": {
+          "fields": [
+            {
+              "variable": "needsPlan",
+              "label": "Needs a learning plan",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "planNeeded",
+      "kind": "xorSplit",
+      "label": "Learning plan needed?",
+      "pairId": "planJoin",
+      "laneId": "managers"
+    },
+    {
+      "id": "learningPlan",
+      "kind": "human",
+      "label": "Write learning plan",
+      "laneId": "hr",
+      "config": {
+        "role": "hr",
+        "form": {
+          "fields": [
+            {
+              "variable": "planWeeks",
+              "label": "Plan length (weeks)",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "planJoin",
+      "kind": "xorJoin",
+      "label": "Onboarding settled",
+      "pairId": "planNeeded",
+      "laneId": "managers"
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "label": "Onboarded",
+      "laneId": "managers"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start",
+      "from": "start",
+      "to": "profile"
+    },
+    {
+      "id": "e_profile",
+      "from": "profile",
+      "to": "setup"
+    },
+    {
+      "id": "e_to_accounts",
+      "from": "setup",
+      "to": "accounts"
+    },
+    {
+      "id": "e_to_desk",
+      "from": "setup",
+      "to": "desk"
+    },
+    {
+      "id": "e_to_welcome",
+      "from": "setup",
+      "to": "welcomeWindow"
+    },
+    {
+      "id": "e_accounts_done",
+      "from": "accounts",
+      "to": "setupJoin"
+    },
+    {
+      "id": "e_desk_done",
+      "from": "desk",
+      "to": "setupJoin"
+    },
+    {
+      "id": "e_welcome_wait",
+      "from": "welcomeWindow",
+      "to": "welcomePack"
+    },
+    {
+      "id": "e_welcome_done",
+      "from": "welcomePack",
+      "to": "setupJoin"
+    },
+    {
+      "id": "e_setup_done",
+      "from": "setupJoin",
+      "to": "checkIn"
+    },
+    {
+      "id": "e_check_done",
+      "from": "checkIn",
+      "to": "planNeeded"
+    },
+    {
+      "id": "e_plan_yes",
+      "from": "planNeeded",
+      "to": "learningPlan",
+      "condition": {
+        "k": "bin",
+        "op": "eq",
+        "left": {
+          "k": "var",
+          "name": "needsPlan"
+        },
+        "right": {
+          "k": "lit",
+          "value": true
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "e_plan_no",
+      "from": "planNeeded",
+      "to": "planJoin",
+      "isDefault": true
+    },
+    {
+      "id": "e_plan_written",
+      "from": "learningPlan",
+      "to": "planJoin"
+    },
+    {
+      "id": "e_done",
+      "from": "planJoin",
+      "to": "end"
+    }
+  ],
+  "lanes": [
+    {
+      "id": "hr",
+      "name": "People team"
+    },
+    {
+      "id": "it",
+      "name": "IT"
+    },
+    {
+      "id": "facilities",
+      "name": "Facilities"
+    },
+    {
+      "id": "managers",
+      "name": "Managers"
+    }
+  ],
+  "layout": [
+    {
+      "nodeId": "start",
+      "x": 30,
+      "y": 120,
+      "width": 44,
+      "height": 44
+    },
+    {
+      "nodeId": "profile",
+      "x": 110,
+      "y": 114,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "setup",
+      "x": 290,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "accounts",
+      "x": 400,
+      "y": 0,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "desk",
+      "x": 400,
+      "y": 110,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "welcomeWindow",
+      "x": 400,
+      "y": 220,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "welcomePack",
+      "x": 570,
+      "y": 220,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "setupJoin",
+      "x": 740,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "checkIn",
+      "x": 840,
+      "y": 114,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "planNeeded",
+      "x": 1010,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "learningPlan",
+      "x": 1110,
+      "y": 220,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "planJoin",
+      "x": 1290,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "end",
+      "x": 1400,
+      "y": 120,
+      "width": 44,
+      "height": 44
+    }
+  ]
+}

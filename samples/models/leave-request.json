@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "id": "leave-request",
+  "title": "Leave request",
+  "variables": [
+    {
+      "name": "employee",
+      "type": "string",
+      "maxLength": 80,
+      "input": true
+    },
+    {
+      "name": "days",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+    },
+    {
+      "name": "kind",
+      "type": "enum",
+      "values": [
+        "annual",
+        "study",
+        "unpaid"
+      ]
+    },
+    {
+      "name": "approval",
+      "type": "enum",
+      "values": [
+        "approved",
+        "rejected"
+      ]
+    },
+    {
+      "name": "booked",
+      "type": "boolean"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Leave requested",
+      "laneId": "staff"
+    },
+    {
+      "id": "details",
+      "kind": "human",
+      "label": "Enter leave details",
+      "laneId": "staff",
+      "config": {
+        "role": "requester",
+        "form": {
+          "fields": [
+            {
+              "variable": "days",
+              "label": "Working days",
+              "required": true
+            },
+            {
+              "variable": "kind",
+              "label": "Leave type",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "approve",
+      "kind": "human",
+      "label": "Manager approval",
+      "laneId": "managers",
+      "config": {
+        "role": "manager",
+        "form": {
+          "fields": [
+            {
+              "variable": "approval",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "approved",
+      "kind": "xorSplit",
+      "label": "Approved?",
+      "pairId": "approvedJoin",
+      "laneId": "managers"
+    },
+    {
+      "id": "coolOff",
+      "kind": "delay",
+      "label": "Cool-off window",
+      "laneId": "hr",
+      "config": {
+        "durationMs": 60000
+      }
+    },
+    {
+      "id": "book",
+      "kind": "assignment",
+      "label": "Book in team calendar",
+      "laneId": "hr",
+      "config": {
+        "assign": [
+          {
+            "target": "booked",
+            "expr": {
+              "k": "lit",
+              "value": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "approvedJoin",
+      "kind": "xorJoin",
+      "label": "Decided",
+      "pairId": "approved",
+      "laneId": "managers"
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "label": "Request closed",
+      "laneId": "managers"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start",
+      "from": "start",
+      "to": "details"
+    },
+    {
+      "id": "e_details",
+      "from": "details",
+      "to": "approve"
+    },
+    {
+      "id": "e_decided",
+      "from": "approve",
+      "to": "approved"
+    },
+    {
+      "id": "e_yes",
+      "from": "approved",
+      "to": "coolOff",
+      "condition": {
+        "k": "bin",
+        "op": "eq",
+        "left": {
+          "k": "var",
+          "name": "approval"
+        },
+        "right": {
+          "k": "lit",
+          "value": "approved"
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "e_no",
+      "from": "approved",
+      "to": "approvedJoin",
+      "isDefault": true
+    },
+    {
+      "id": "e_cooled",
+      "from": "coolOff",
+      "to": "book"
+    },
+    {
+      "id": "e_booked",
+      "from": "book",
+      "to": "approvedJoin"
+    },
+    {
+      "id": "e_closed",
+      "from": "approvedJoin",
+      "to": "end"
+    }
+  ],
+  "lanes": [
+    {
+      "id": "staff",
+      "name": "Staff"
+    },
+    {
+      "id": "managers",
+      "name": "Managers"
+    },
+    {
+      "id": "hr",
+      "name": "People team"
+    }
+  ],
+  "layout": [
+    {
+      "nodeId": "start",
+      "x": 30,
+      "y": 60,
+      "width": 44,
+      "height": 44
+    },
+    {
+      "nodeId": "details",
+      "x": 110,
+      "y": 54,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "approve",
+      "x": 290,
+      "y": 54,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "approved",
+      "x": 470,
+      "y": 52,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "coolOff",
+      "x": 570,
+      "y": 160,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "book",
+      "x": 740,
+      "y": 160,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "approvedJoin",
+      "x": 910,
+      "y": 52,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "end",
+      "x": 1010,
+      "y": 60,
+      "width": 44,
+      "height": 44
+    }
+  ]
+}

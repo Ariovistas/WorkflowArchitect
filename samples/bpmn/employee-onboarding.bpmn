@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:wa="urn:ariovistas:workflowarchitect:bpmn-extension:1" id="Definitions_employee-onboarding" targetNamespace="urn:ariovistas:workflowarchitect:bpmn-extension:1">
+  <bpmn:process id="Process_employee_onboarding" name="Employee onboarding" isExecutable="true">
+    <bpmn:extensionElements>
+      <wa:model id="employee-onboarding" schemaVersion="1"/>
+      <wa:variables>
+        <wa:variable name="starter" type="string" maxLength="80" input="true"/>
+        <wa:variable name="startDate" type="string" maxLength="10" input="true"/>
+        <wa:variable name="team" type="enum" values="[&quot;platform&quot;,&quot;design&quot;,&quot;sales&quot;,&quot;support&quot;]"/>
+        <wa:variable name="laptop" type="enum" values="[&quot;standard-14&quot;,&quot;performance-16&quot;]"/>
+        <wa:variable name="accountsReady" type="boolean"/>
+        <wa:variable name="deskReady" type="boolean"/>
+        <wa:variable name="welcomeSent" type="boolean"/>
+        <wa:variable name="needsPlan" type="boolean"/>
+        <wa:variable name="planWeeks" type="integer" min="1" max="26"/>
+      </wa:variables>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_employee-onboarding">
+      <bpmn:lane id="hr" name="People team">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>profile</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>setup</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>welcomeWindow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>welcomePack</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>setupJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>learningPlan</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="it" name="IT">
+        <bpmn:flowNodeRef>accounts</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="facilities" name="Facilities">
+        <bpmn:flowNodeRef>desk</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="managers" name="Managers">
+        <bpmn:flowNodeRef>checkIn</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>planNeeded</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>planJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="Offer accepted">
+      <bpmn:extensionElements>
+        <wa:node kind="start"/>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>e_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="profile" name="Complete starter profile">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="hr">
+          <wa:field variable="team" label="Team" required="true"/>
+          <wa:field variable="laptop" label="Laptop model" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_start</bpmn:incoming>
+      <bpmn:outgoing>e_profile</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="setup" name="Prepare in parallel" gatewayDirection="Diverging">
+      <bpmn:extensionElements>
+        <wa:node kind="andSplit" pairId="setupJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_profile</bpmn:incoming>
+      <bpmn:outgoing>e_to_accounts</bpmn:outgoing>
+      <bpmn:outgoing>e_to_desk</bpmn:outgoing>
+      <bpmn:outgoing>e_to_welcome</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="accounts" name="Create accounts">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="it">
+          <wa:field variable="accountsReady" label="Accounts created" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_accounts</bpmn:incoming>
+      <bpmn:outgoing>e_accounts_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="desk" name="Prepare desk and badge">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="facilities">
+          <wa:field variable="deskReady" label="Desk ready" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_desk</bpmn:incoming>
+      <bpmn:outgoing>e_desk_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:task id="welcomeWindow" name="Welcome window (2 min demo)">
+      <bpmn:extensionElements>
+        <wa:node kind="delay"/>
+        <wa:delay durationMs="120000"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_welcome</bpmn:incoming>
+      <bpmn:outgoing>e_welcome_wait</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="welcomePack" name="Mark welcome pack sent">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="welcomeSent" text="true">{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:true}</wa:assign>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_welcome_wait</bpmn:incoming>
+      <bpmn:outgoing>e_welcome_done</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:parallelGateway id="setupJoin" name="Ready for day one" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="andJoin" pairId="setup"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_accounts_done</bpmn:incoming>
+      <bpmn:incoming>e_desk_done</bpmn:incoming>
+      <bpmn:incoming>e_welcome_done</bpmn:incoming>
+      <bpmn:outgoing>e_setup_done</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="checkIn" name="Manager check-in">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="manager">
+          <wa:field variable="needsPlan" label="Needs a learning plan" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_setup_done</bpmn:incoming>
+      <bpmn:outgoing>e_check_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="planNeeded" name="Learning plan needed?" gatewayDirection="Diverging" default="e_plan_no">
+      <bpmn:extensionElements>
+        <wa:node kind="xorSplit" pairId="planJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_check_done</bpmn:incoming>
+      <bpmn:outgoing>e_plan_yes</bpmn:outgoing>
+      <bpmn:outgoing>e_plan_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="learningPlan" name="Write learning plan">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="hr">
+          <wa:field variable="planWeeks" label="Plan length (weeks)" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_plan_yes</bpmn:incoming>
+      <bpmn:outgoing>e_plan_written</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="planJoin" name="Onboarding settled" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="xorJoin" pairId="planNeeded"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_plan_no</bpmn:incoming>
+      <bpmn:incoming>e_plan_written</bpmn:incoming>
+      <bpmn:outgoing>e_done</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="end" name="Onboarded">
+      <bpmn:extensionElements>
+        <wa:node kind="end"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_done</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="e_start" sourceRef="start" targetRef="profile"/>
+    <bpmn:sequenceFlow id="e_profile" sourceRef="profile" targetRef="setup"/>
+    <bpmn:sequenceFlow id="e_to_accounts" sourceRef="setup" targetRef="accounts"/>
+    <bpmn:sequenceFlow id="e_to_desk" sourceRef="setup" targetRef="desk"/>
+    <bpmn:sequenceFlow id="e_to_welcome" sourceRef="setup" targetRef="welcomeWindow"/>
+    <bpmn:sequenceFlow id="e_accounts_done" sourceRef="accounts" targetRef="setupJoin"/>
+    <bpmn:sequenceFlow id="e_desk_done" sourceRef="desk" targetRef="setupJoin"/>
+    <bpmn:sequenceFlow id="e_welcome_wait" sourceRef="welcomeWindow" targetRef="welcomePack"/>
+    <bpmn:sequenceFlow id="e_welcome_done" sourceRef="welcomePack" targetRef="setupJoin"/>
+    <bpmn:sequenceFlow id="e_setup_done" sourceRef="setupJoin" targetRef="checkIn"/>
+    <bpmn:sequenceFlow id="e_check_done" sourceRef="checkIn" targetRef="planNeeded"/>
+    <bpmn:sequenceFlow id="e_plan_yes" sourceRef="planNeeded" targetRef="learningPlan">
+      <bpmn:extensionElements><wa:guard priority="1">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;needsPlan&quot;},&quot;op&quot;:&quot;eq&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:true}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>needsPlan == true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_plan_no" sourceRef="planNeeded" targetRef="planJoin"/>
+    <bpmn:sequenceFlow id="e_plan_written" sourceRef="learningPlan" targetRef="planJoin"/>
+    <bpmn:sequenceFlow id="e_done" sourceRef="planJoin" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_employee-onboarding">
+    <bpmndi:BPMNPlane id="Plane_employee-onboarding" bpmnElement="Process_employee_onboarding">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start"><dc:Bounds x="30" y="120" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_profile" bpmnElement="profile"><dc:Bounds x="110" y="114" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_setup" bpmnElement="setup"><dc:Bounds x="290" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_accounts" bpmnElement="accounts"><dc:Bounds x="400" y="0" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_desk" bpmnElement="desk"><dc:Bounds x="400" y="110" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_welcomeWindow" bpmnElement="welcomeWindow"><dc:Bounds x="400" y="220" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_welcomePack" bpmnElement="welcomePack"><dc:Bounds x="570" y="220" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_setupJoin" bpmnElement="setupJoin"><dc:Bounds x="740" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_checkIn" bpmnElement="checkIn"><dc:Bounds x="840" y="114" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_planNeeded" bpmnElement="planNeeded"><dc:Bounds x="1010" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_learningPlan" bpmnElement="learningPlan"><dc:Bounds x="1110" y="220" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_planJoin" bpmnElement="planJoin"><dc:Bounds x="1290" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_end" bpmnElement="end"><dc:Bounds x="1400" y="120" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_e_start" bpmnElement="e_start"><di:waypoint x="74" y="142"/><di:waypoint x="110" y="142"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_profile" bpmnElement="e_profile"><di:waypoint x="242" y="142"/><di:waypoint x="290" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_accounts" bpmnElement="e_to_accounts"><di:waypoint x="346" y="140"/><di:waypoint x="400" y="28"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_desk" bpmnElement="e_to_desk"><di:waypoint x="346" y="140"/><di:waypoint x="400" y="138"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_welcome" bpmnElement="e_to_welcome"><di:waypoint x="346" y="140"/><di:waypoint x="400" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_accounts_done" bpmnElement="e_accounts_done"><di:waypoint x="532" y="28"/><di:waypoint x="740" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_desk_done" bpmnElement="e_desk_done"><di:waypoint x="532" y="138"/><di:waypoint x="740" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_welcome_wait" bpmnElement="e_welcome_wait"><di:waypoint x="532" y="248"/><di:waypoint x="570" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_welcome_done" bpmnElement="e_welcome_done"><di:waypoint x="702" y="248"/><di:waypoint x="740" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_setup_done" bpmnElement="e_setup_done"><di:waypoint x="796" y="140"/><di:waypoint x="840" y="142"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_check_done" bpmnElement="e_check_done"><di:waypoint x="972" y="142"/><di:waypoint x="1010" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_plan_yes" bpmnElement="e_plan_yes"><di:waypoint x="1066" y="140"/><di:waypoint x="1110" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_plan_no" bpmnElement="e_plan_no"><di:waypoint x="1066" y="140"/><di:waypoint x="1290" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_plan_written" bpmnElement="e_plan_written"><di:waypoint x="1242" y="248"/><di:waypoint x="1290" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_done" bpmnElement="e_done"><di:waypoint x="1346" y="140"/><di:waypoint x="1400" y="142"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

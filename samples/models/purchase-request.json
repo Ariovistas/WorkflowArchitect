@@ -1,0 +1,433 @@
+{
+  "schemaVersion": 1,
+  "id": "purchase-request",
+  "title": "Purchase request",
+  "variables": [
+    {
+      "name": "requester",
+      "type": "string",
+      "maxLength": 80,
+      "input": true
+    },
+    {
+      "name": "item",
+      "type": "string",
+      "maxLength": 120
+    },
+    {
+      "name": "amount",
+      "type": "integer",
+      "min": 1,
+      "max": 10000000
+    },
+    {
+      "name": "approval",
+      "type": "enum",
+      "values": [
+        "approved",
+        "rejected"
+      ]
+    },
+    {
+      "name": "recordDone",
+      "type": "boolean"
+    },
+    {
+      "name": "reviewDone",
+      "type": "boolean"
+    },
+    {
+      "name": "approvedAmount",
+      "type": "integer"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Request raised",
+      "laneId": "requesters"
+    },
+    {
+      "id": "request",
+      "kind": "human",
+      "label": "Fill purchase request",
+      "laneId": "requesters",
+      "config": {
+        "role": "requester",
+        "form": {
+          "fields": [
+            {
+              "variable": "item",
+              "label": "Item",
+              "required": true
+            },
+            {
+              "variable": "amount",
+              "label": "Amount (whole rupees)",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "route",
+      "kind": "xorSplit",
+      "label": "Amount within manager limit?",
+      "pairId": "routeJoin",
+      "laneId": "approvers"
+    },
+    {
+      "id": "managerApproval",
+      "kind": "human",
+      "label": "Manager decision",
+      "laneId": "approvers",
+      "config": {
+        "role": "manager",
+        "form": {
+          "fields": [
+            {
+              "variable": "approval",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "financeApproval",
+      "kind": "human",
+      "label": "Finance decision",
+      "laneId": "approvers",
+      "config": {
+        "role": "finance",
+        "form": {
+          "fields": [
+            {
+              "variable": "approval",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "routeJoin",
+      "kind": "xorJoin",
+      "label": "Decision made",
+      "pairId": "route",
+      "laneId": "approvers"
+    },
+    {
+      "id": "decision",
+      "kind": "xorSplit",
+      "label": "Approved?",
+      "pairId": "decisionJoin",
+      "laneId": "approvers"
+    },
+    {
+      "id": "parallel",
+      "kind": "andSplit",
+      "label": "Record and review",
+      "pairId": "parallelJoin",
+      "laneId": "operations"
+    },
+    {
+      "id": "recordApproval",
+      "kind": "assignment",
+      "label": "Record approved amount",
+      "laneId": "operations",
+      "config": {
+        "assign": [
+          {
+            "target": "recordDone",
+            "expr": {
+              "k": "lit",
+              "value": true
+            }
+          },
+          {
+            "target": "approvedAmount",
+            "expr": {
+              "k": "var",
+              "name": "amount"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "holdWindow",
+      "kind": "delay",
+      "label": "Budget hold window",
+      "laneId": "operations",
+      "config": {
+        "durationMs": 60000
+      }
+    },
+    {
+      "id": "reserveReview",
+      "kind": "assignment",
+      "label": "Mark budget reviewed",
+      "laneId": "operations",
+      "config": {
+        "assign": [
+          {
+            "target": "reviewDone",
+            "expr": {
+              "k": "lit",
+              "value": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallelJoin",
+      "kind": "andJoin",
+      "label": "Both done",
+      "pairId": "parallel",
+      "laneId": "operations"
+    },
+    {
+      "id": "decisionJoin",
+      "kind": "xorJoin",
+      "label": "Closed",
+      "pairId": "decision",
+      "laneId": "approvers"
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "label": "Request closed",
+      "laneId": "approvers"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start",
+      "from": "start",
+      "to": "request"
+    },
+    {
+      "id": "e_request",
+      "from": "request",
+      "to": "route"
+    },
+    {
+      "id": "e_to_manager",
+      "from": "route",
+      "to": "managerApproval",
+      "condition": {
+        "k": "bin",
+        "op": "le",
+        "left": {
+          "k": "var",
+          "name": "amount"
+        },
+        "right": {
+          "k": "lit",
+          "value": 5000
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "e_to_finance",
+      "from": "route",
+      "to": "financeApproval",
+      "isDefault": true
+    },
+    {
+      "id": "e_manager_done",
+      "from": "managerApproval",
+      "to": "routeJoin"
+    },
+    {
+      "id": "e_finance_done",
+      "from": "financeApproval",
+      "to": "routeJoin"
+    },
+    {
+      "id": "e_route_joined",
+      "from": "routeJoin",
+      "to": "decision"
+    },
+    {
+      "id": "e_approved",
+      "from": "decision",
+      "to": "parallel",
+      "condition": {
+        "k": "bin",
+        "op": "eq",
+        "left": {
+          "k": "var",
+          "name": "approval"
+        },
+        "right": {
+          "k": "lit",
+          "value": "approved"
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "e_rejected",
+      "from": "decision",
+      "to": "decisionJoin",
+      "isDefault": true
+    },
+    {
+      "id": "e_to_record",
+      "from": "parallel",
+      "to": "recordApproval"
+    },
+    {
+      "id": "e_to_hold",
+      "from": "parallel",
+      "to": "holdWindow"
+    },
+    {
+      "id": "e_record_done",
+      "from": "recordApproval",
+      "to": "parallelJoin"
+    },
+    {
+      "id": "e_hold_done",
+      "from": "holdWindow",
+      "to": "reserveReview"
+    },
+    {
+      "id": "e_review_done",
+      "from": "reserveReview",
+      "to": "parallelJoin"
+    },
+    {
+      "id": "e_parallel_joined",
+      "from": "parallelJoin",
+      "to": "decisionJoin"
+    },
+    {
+      "id": "e_closed",
+      "from": "decisionJoin",
+      "to": "end"
+    }
+  ],
+  "lanes": [
+    {
+      "id": "requesters",
+      "name": "Requesters"
+    },
+    {
+      "id": "approvers",
+      "name": "Approvers"
+    },
+    {
+      "id": "operations",
+      "name": "Operations"
+    }
+  ],
+  "layout": [
+    {
+      "nodeId": "start",
+      "x": 30,
+      "y": 60,
+      "width": 44,
+      "height": 44
+    },
+    {
+      "nodeId": "request",
+      "x": 110,
+      "y": 54,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "route",
+      "x": 290,
+      "y": 52,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "managerApproval",
+      "x": 390,
+      "y": 0,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "financeApproval",
+      "x": 390,
+      "y": 110,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "routeJoin",
+      "x": 570,
+      "y": 52,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "decision",
+      "x": 670,
+      "y": 52,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "parallel",
+      "x": 790,
+      "y": 190,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "recordApproval",
+      "x": 900,
+      "y": 140,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "holdWindow",
+      "x": 900,
+      "y": 250,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "reserveReview",
+      "x": 1070,
+      "y": 250,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "parallelJoin",
+      "x": 1240,
+      "y": 190,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "decisionJoin",
+      "x": 1340,
+      "y": 52,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "end",
+      "x": 1450,
+      "y": 60,
+      "width": 44,
+      "height": 44
+    }
+  ]
+}

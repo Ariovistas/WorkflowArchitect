@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic sample: an expense-claim process written by "another tool". Its routes use plain
+     conditionExpression text, so WorkflowArchitect refuses it until condition mapping is turned on.
+     Gateways carry no pair metadata (pairs are inferred) and two tasks have no diagram shape. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:wa="urn:ariovistas:workflowarchitect:bpmn-extension:1"
+                  id="Definitions_expense" targetNamespace="urn:example:partner-tool">
+  <bpmn:process id="Process_expense" name="Expense claim (partner file)" isExecutable="true">
+    <bpmn:documentation>Synthetic test file. Nothing here refers to a real organisation.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <wa:variables>
+        <wa:variable name="claimant" type="string" maxLength="80" input="true"/>
+        <wa:variable name="total" type="integer" min="1" max="1000000"/>
+        <wa:variable name="decision" type="enum" values="[&quot;approved&quot;,&quot;rejected&quot;]"/>
+        <wa:variable name="paid" type="boolean"/>
+      </wa:variables>
+    </bpmn:extensionElements>
+    <bpmn:startEvent id="start" name="Claim raised"/>
+    <bpmn:userTask id="submit" name="Enter claim">
+      <bpmn:extensionElements>
+        <wa:human role="requester"><wa:field variable="total" label="Total (whole currency units)" required="true"/></wa:human>
+      </bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="size" name="Small claim?" default="f_big"/>
+    <bpmn:userTask id="managerCheck" name="Manager check">
+      <bpmn:extensionElements><wa:human role="manager"><wa:field variable="decision" label="Decision" required="true"/></wa:human></bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:userTask id="financeCheck" name="Finance check">
+      <bpmn:extensionElements><wa:human role="finance"><wa:field variable="decision" label="Decision" required="true"/></wa:human></bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="sizeJoin" name="Checked"/>
+    <bpmn:task id="markPaid" name="Mark as paid">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="paid" text="decision == &quot;approved&quot;">{"k":"bin","op":"eq","left":{"k":"var","name":"decision"},"right":{"k":"lit","value":"approved"}}</wa:assign>
+      </bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:endEvent id="end" name="Claim closed"/>
+    <bpmn:sequenceFlow id="f_start" sourceRef="start" targetRef="submit"/>
+    <bpmn:sequenceFlow id="f_submit" sourceRef="submit" targetRef="size"/>
+    <bpmn:sequenceFlow id="f_small" sourceRef="size" targetRef="managerCheck">
+      <bpmn:conditionExpression>total &lt;= 500</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_big" sourceRef="size" targetRef="financeCheck"/>
+    <bpmn:sequenceFlow id="f_m" sourceRef="managerCheck" targetRef="sizeJoin"/>
+    <bpmn:sequenceFlow id="f_f" sourceRef="financeCheck" targetRef="sizeJoin"/>
+    <bpmn:sequenceFlow id="f_pay" sourceRef="sizeJoin" targetRef="markPaid"/>
+    <bpmn:sequenceFlow id="f_end" sourceRef="markPaid" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_expense">
+    <bpmndi:BPMNPlane id="Plane_expense" bpmnElement="Process_expense">
+      <bpmndi:BPMNShape id="S_start" bpmnElement="start"><dc:Bounds x="40" y="120" width="40" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_submit" bpmnElement="submit"><dc:Bounds x="130" y="110" width="140" height="60"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_size" bpmnElement="size"><dc:Bounds x="320" y="115" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_manager" bpmnElement="managerCheck"><dc:Bounds x="420" y="20" width="140" height="60"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_finance" bpmnElement="financeCheck"><dc:Bounds x="420" y="200" width="140" height="60"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_join" bpmnElement="sizeJoin"><dc:Bounds x="610" y="115" width="50" height="50"/></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

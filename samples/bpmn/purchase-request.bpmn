@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:wa="urn:ariovistas:workflowarchitect:bpmn-extension:1" id="Definitions_purchase-request" targetNamespace="urn:ariovistas:workflowarchitect:bpmn-extension:1">
+  <bpmn:process id="Process_purchase_request" name="Purchase request" isExecutable="true">
+    <bpmn:extensionElements>
+      <wa:model id="purchase-request" schemaVersion="1"/>
+      <wa:variables>
+        <wa:variable name="requester" type="string" maxLength="80" input="true"/>
+        <wa:variable name="item" type="string" maxLength="120"/>
+        <wa:variable name="amount" type="integer" min="1" max="10000000"/>
+        <wa:variable name="approval" type="enum" values="[&quot;approved&quot;,&quot;rejected&quot;]"/>
+        <wa:variable name="recordDone" type="boolean"/>
+        <wa:variable name="reviewDone" type="boolean"/>
+        <wa:variable name="approvedAmount" type="integer"/>
+      </wa:variables>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_purchase-request">
+      <bpmn:lane id="requesters" name="Requesters">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>request</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="approvers" name="Approvers">
+        <bpmn:flowNodeRef>route</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>managerApproval</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>financeApproval</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routeJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>decisionJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="operations" name="Operations">
+        <bpmn:flowNodeRef>parallel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>recordApproval</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>holdWindow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>reserveReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>parallelJoin</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="Request raised">
+      <bpmn:extensionElements>
+        <wa:node kind="start"/>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>e_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="request" name="Fill purchase request">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="requester">
+          <wa:field variable="item" label="Item" required="true"/>
+          <wa:field variable="amount" label="Amount (whole rupees)" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_start</bpmn:incoming>
+      <bpmn:outgoing>e_request</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="route" name="Amount within manager limit?" gatewayDirection="Diverging" default="e_to_finance">
+      <bpmn:extensionElements>
+        <wa:node kind="xorSplit" pairId="routeJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_request</bpmn:incoming>
+      <bpmn:outgoing>e_to_manager</bpmn:outgoing>
+      <bpmn:outgoing>e_to_finance</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="managerApproval" name="Manager decision">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="manager">
+          <wa:field variable="approval" label="Decision" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_manager</bpmn:incoming>
+      <bpmn:outgoing>e_manager_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="financeApproval" name="Finance decision">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="finance">
+          <wa:field variable="approval" label="Decision" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_finance</bpmn:incoming>
+      <bpmn:outgoing>e_finance_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="routeJoin" name="Decision made" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="xorJoin" pairId="route"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_manager_done</bpmn:incoming>
+      <bpmn:incoming>e_finance_done</bpmn:incoming>
+      <bpmn:outgoing>e_route_joined</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="decision" name="Approved?" gatewayDirection="Diverging" default="e_rejected">
+      <bpmn:extensionElements>
+        <wa:node kind="xorSplit" pairId="decisionJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_route_joined</bpmn:incoming>
+      <bpmn:outgoing>e_approved</bpmn:outgoing>
+      <bpmn:outgoing>e_rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="parallel" name="Record and review" gatewayDirection="Diverging">
+      <bpmn:extensionElements>
+        <wa:node kind="andSplit" pairId="parallelJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_approved</bpmn:incoming>
+      <bpmn:outgoing>e_to_record</bpmn:outgoing>
+      <bpmn:outgoing>e_to_hold</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:task id="recordApproval" name="Record approved amount">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="recordDone" text="true">{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:true}</wa:assign>
+        <wa:assign target="approvedAmount" text="amount">{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;amount&quot;}</wa:assign>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_record</bpmn:incoming>
+      <bpmn:outgoing>e_record_done</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="holdWindow" name="Budget hold window">
+      <bpmn:extensionElements>
+        <wa:node kind="delay"/>
+        <wa:delay durationMs="60000"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_to_hold</bpmn:incoming>
+      <bpmn:outgoing>e_hold_done</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="reserveReview" name="Mark budget reviewed">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="reviewDone" text="true">{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:true}</wa:assign>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_hold_done</bpmn:incoming>
+      <bpmn:outgoing>e_review_done</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:parallelGateway id="parallelJoin" name="Both done" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="andJoin" pairId="parallel"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_record_done</bpmn:incoming>
+      <bpmn:incoming>e_review_done</bpmn:incoming>
+      <bpmn:outgoing>e_parallel_joined</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:exclusiveGateway id="decisionJoin" name="Closed" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="xorJoin" pairId="decision"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_rejected</bpmn:incoming>
+      <bpmn:incoming>e_parallel_joined</bpmn:incoming>
+      <bpmn:outgoing>e_closed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="end" name="Request closed">
+      <bpmn:extensionElements>
+        <wa:node kind="end"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_closed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="e_start" sourceRef="start" targetRef="request"/>
+    <bpmn:sequenceFlow id="e_request" sourceRef="request" targetRef="route"/>
+    <bpmn:sequenceFlow id="e_to_manager" sourceRef="route" targetRef="managerApproval">
+      <bpmn:extensionElements><wa:guard priority="1">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;amount&quot;},&quot;op&quot;:&quot;le&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:5000}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>amount &lt;= 5000</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_to_finance" sourceRef="route" targetRef="financeApproval"/>
+    <bpmn:sequenceFlow id="e_manager_done" sourceRef="managerApproval" targetRef="routeJoin"/>
+    <bpmn:sequenceFlow id="e_finance_done" sourceRef="financeApproval" targetRef="routeJoin"/>
+    <bpmn:sequenceFlow id="e_route_joined" sourceRef="routeJoin" targetRef="decision"/>
+    <bpmn:sequenceFlow id="e_approved" sourceRef="decision" targetRef="parallel">
+      <bpmn:extensionElements><wa:guard priority="1">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;approval&quot;},&quot;op&quot;:&quot;eq&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:&quot;approved&quot;}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>approval == &quot;approved&quot;</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_rejected" sourceRef="decision" targetRef="decisionJoin"/>
+    <bpmn:sequenceFlow id="e_to_record" sourceRef="parallel" targetRef="recordApproval"/>
+    <bpmn:sequenceFlow id="e_to_hold" sourceRef="parallel" targetRef="holdWindow"/>
+    <bpmn:sequenceFlow id="e_record_done" sourceRef="recordApproval" targetRef="parallelJoin"/>
+    <bpmn:sequenceFlow id="e_hold_done" sourceRef="holdWindow" targetRef="reserveReview"/>
+    <bpmn:sequenceFlow id="e_review_done" sourceRef="reserveReview" targetRef="parallelJoin"/>
+    <bpmn:sequenceFlow id="e_parallel_joined" sourceRef="parallelJoin" targetRef="decisionJoin"/>
+    <bpmn:sequenceFlow id="e_closed" sourceRef="decisionJoin" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_purchase-request">
+    <bpmndi:BPMNPlane id="Plane_purchase-request" bpmnElement="Process_purchase_request">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start"><dc:Bounds x="30" y="60" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_request" bpmnElement="request"><dc:Bounds x="110" y="54" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_route" bpmnElement="route"><dc:Bounds x="290" y="52" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_managerApproval" bpmnElement="managerApproval"><dc:Bounds x="390" y="0" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_financeApproval" bpmnElement="financeApproval"><dc:Bounds x="390" y="110" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_routeJoin" bpmnElement="routeJoin"><dc:Bounds x="570" y="52" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_decision" bpmnElement="decision"><dc:Bounds x="670" y="52" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_parallel" bpmnElement="parallel"><dc:Bounds x="790" y="190" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_recordApproval" bpmnElement="recordApproval"><dc:Bounds x="900" y="140" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_holdWindow" bpmnElement="holdWindow"><dc:Bounds x="900" y="250" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reserveReview" bpmnElement="reserveReview"><dc:Bounds x="1070" y="250" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_parallelJoin" bpmnElement="parallelJoin"><dc:Bounds x="1240" y="190" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_decisionJoin" bpmnElement="decisionJoin"><dc:Bounds x="1340" y="52" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_end" bpmnElement="end"><dc:Bounds x="1450" y="60" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_e_start" bpmnElement="e_start"><di:waypoint x="74" y="82"/><di:waypoint x="110" y="82"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_request" bpmnElement="e_request"><di:waypoint x="242" y="82"/><di:waypoint x="290" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_manager" bpmnElement="e_to_manager"><di:waypoint x="346" y="80"/><di:waypoint x="390" y="28"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_finance" bpmnElement="e_to_finance"><di:waypoint x="346" y="80"/><di:waypoint x="390" y="138"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_manager_done" bpmnElement="e_manager_done"><di:waypoint x="522" y="28"/><di:waypoint x="570" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_finance_done" bpmnElement="e_finance_done"><di:waypoint x="522" y="138"/><di:waypoint x="570" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_route_joined" bpmnElement="e_route_joined"><di:waypoint x="626" y="80"/><di:waypoint x="670" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_approved" bpmnElement="e_approved"><di:waypoint x="726" y="80"/><di:waypoint x="790" y="218"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_rejected" bpmnElement="e_rejected"><di:waypoint x="726" y="80"/><di:waypoint x="1340" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_record" bpmnElement="e_to_record"><di:waypoint x="846" y="218"/><di:waypoint x="900" y="168"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_to_hold" bpmnElement="e_to_hold"><di:waypoint x="846" y="218"/><di:waypoint x="900" y="278"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_record_done" bpmnElement="e_record_done"><di:waypoint x="1032" y="168"/><di:waypoint x="1240" y="218"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_hold_done" bpmnElement="e_hold_done"><di:waypoint x="1032" y="278"/><di:waypoint x="1070" y="278"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_review_done" bpmnElement="e_review_done"><di:waypoint x="1202" y="278"/><di:waypoint x="1240" y="218"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_parallel_joined" bpmnElement="e_parallel_joined"><di:waypoint x="1296" y="218"/><di:waypoint x="1340" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_closed" bpmnElement="e_closed"><di:waypoint x="1396" y="80"/><di:waypoint x="1450" y="82"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "id": "invoice-approval",
+  "title": "Supplier invoice approval",
+  "variables": [
+    {
+      "name": "supplier",
+      "type": "string",
+      "maxLength": 80
+    },
+    {
+      "name": "amount",
+      "type": "integer",
+      "min": 1,
+      "max": 100000000
+    },
+    {
+      "name": "bankRef",
+      "type": "string",
+      "maxLength": 40,
+      "restricted": true
+    },
+    {
+      "name": "approval",
+      "type": "enum",
+      "values": [
+        "approved",
+        "rejected"
+      ]
+    },
+    {
+      "name": "paid",
+      "type": "boolean"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Invoice received",
+      "laneId": "ap"
+    },
+    {
+      "id": "capture",
+      "kind": "human",
+      "label": "Capture invoice",
+      "laneId": "ap",
+      "config": {
+        "role": "clerk",
+        "form": {
+          "fields": [
+            {
+              "variable": "supplier",
+              "label": "Supplier (synthetic)",
+              "required": true
+            },
+            {
+              "variable": "amount",
+              "label": "Amount (whole rupees)",
+              "required": true
+            },
+            {
+              "variable": "bankRef",
+              "label": "Bank reference (restricted)",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tier",
+      "kind": "xorSplit",
+      "label": "Approval tier",
+      "pairId": "tierJoin",
+      "laneId": "ap"
+    },
+    {
+      "id": "autoApprove",
+      "kind": "assignment",
+      "label": "Auto-approve small invoice",
+      "laneId": "ap",
+      "config": {
+        "assign": [
+          {
+            "target": "approval",
+            "expr": {
+              "k": "lit",
+              "value": "approved"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "managerSign",
+      "kind": "human",
+      "label": "Budget owner sign-off",
+      "laneId": "approvers",
+      "config": {
+        "role": "manager",
+        "form": {
+          "fields": [
+            {
+              "variable": "approval",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cfoSign",
+      "kind": "human",
+      "label": "Finance director sign-off",
+      "laneId": "approvers",
+      "config": {
+        "role": "finance",
+        "form": {
+          "fields": [
+            {
+              "variable": "approval",
+              "label": "Decision",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tierJoin",
+      "kind": "xorJoin",
+      "label": "Signed off",
+      "pairId": "tier",
+      "laneId": "approvers"
+    },
+    {
+      "id": "pay",
+      "kind": "xorSplit",
+      "label": "Pay?",
+      "pairId": "payJoin",
+      "laneId": "approvers"
+    },
+    {
+      "id": "paymentRun",
+      "kind": "delay",
+      "label": "Wait for payment run",
+      "laneId": "treasury",
+      "config": {
+        "durationMs": 300000
+      }
+    },
+    {
+      "id": "markPaid",
+      "kind": "assignment",
+      "label": "Mark paid",
+      "laneId": "treasury",
+      "config": {
+        "assign": [
+          {
+            "target": "paid",
+            "expr": {
+              "k": "lit",
+              "value": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "payJoin",
+      "kind": "xorJoin",
+      "label": "Closed",
+      "pairId": "pay",
+      "laneId": "approvers"
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "label": "Invoice closed",
+      "laneId": "approvers"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start",
+      "from": "start",
+      "to": "capture"
+    },
+    {
+      "id": "e_captured",
+      "from": "capture",
+      "to": "tier"
+    },
+    {
+      "id": "e_small",
+      "from": "tier",
+      "to": "autoApprove",
+      "condition": {
+        "k": "bin",
+        "op": "le",
+        "left": {
+          "k": "var",
+          "name": "amount"
+        },
+        "right": {
+          "k": "lit",
+          "value": 10000
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "e_medium",
+      "from": "tier",
+      "to": "managerSign",
+      "condition": {
+        "k": "bin",
+        "op": "le",
+        "left": {
+          "k": "var",
+          "name": "amount"
+        },
+        "right": {
+          "k": "lit",
+          "value": 250000
+        }
+      },
+      "priority": 2
+    },
+    {
+      "id": "e_large",
+      "from": "tier",
+      "to": "cfoSign",
+      "isDefault": true
+    },
+    {
+      "id": "e_auto_done",
+      "from": "autoApprove",
+      "to": "tierJoin"
+    },
+    {
+      "id": "e_manager_done",
+      "from": "managerSign",
+      "to": "tierJoin"
+    },
+    {
+      "id": "e_cfo_done",
+      "from": "cfoSign",
+      "to": "tierJoin"
+    },
+    {
+      "id": "e_signed",
+      "from": "tierJoin",
+      "to": "pay"
+    },
+    {
+      "id": "e_pay",
+      "from": "pay",
+      "to": "paymentRun",
+      "condition": {
+        "k": "bin",
+        "op": "eq",
+        "left": {
+          "k": "var",
+          "name": "approval"
+        },
+        "right": {
+          "k": "lit",
+          "value": "approved"
+        }
+      },
+      "priority": 1
+    },
+    {
+      "id": "e_no_pay",
+      "from": "pay",
+      "to": "payJoin",
+      "isDefault": true
+    },
+    {
+      "id": "e_run_due",
+      "from": "paymentRun",
+      "to": "markPaid"
+    },
+    {
+      "id": "e_paid",
+      "from": "markPaid",
+      "to": "payJoin"
+    },
+    {
+      "id": "e_closed",
+      "from": "payJoin",
+      "to": "end"
+    }
+  ],
+  "lanes": [
+    {
+      "id": "ap",
+      "name": "Accounts payable"
+    },
+    {
+      "id": "approvers",
+      "name": "Approvers"
+    },
+    {
+      "id": "treasury",
+      "name": "Treasury"
+    }
+  ],
+  "layout": [
+    {
+      "nodeId": "start",
+      "x": 30,
+      "y": 120,
+      "width": 44,
+      "height": 44
+    },
+    {
+      "nodeId": "capture",
+      "x": 110,
+      "y": 114,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "tier",
+      "x": 290,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "autoApprove",
+      "x": 400,
+      "y": 0,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "managerSign",
+      "x": 400,
+      "y": 110,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "cfoSign",
+      "x": 400,
+      "y": 220,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "tierJoin",
+      "x": 580,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "pay",
+      "x": 680,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "paymentRun",
+      "x": 790,
+      "y": 220,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "markPaid",
+      "x": 960,
+      "y": 220,
+      "width": 132,
+      "height": 56
+    },
+    {
+      "nodeId": "payJoin",
+      "x": 1130,
+      "y": 112,
+      "width": 56,
+      "height": 56
+    },
+    {
+      "nodeId": "end",
+      "x": 1240,
+      "y": 120,
+      "width": 44,
+      "height": 44
+    }
+  ]
+}

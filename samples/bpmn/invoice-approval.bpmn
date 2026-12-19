@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:wa="urn:ariovistas:workflowarchitect:bpmn-extension:1" id="Definitions_invoice-approval" targetNamespace="urn:ariovistas:workflowarchitect:bpmn-extension:1">
+  <bpmn:process id="Process_invoice_approval" name="Supplier invoice approval" isExecutable="true">
+    <bpmn:extensionElements>
+      <wa:model id="invoice-approval" schemaVersion="1"/>
+      <wa:variables>
+        <wa:variable name="supplier" type="string" maxLength="80"/>
+        <wa:variable name="amount" type="integer" min="1" max="100000000"/>
+        <wa:variable name="bankRef" type="string" maxLength="40" restricted="true"/>
+        <wa:variable name="approval" type="enum" values="[&quot;approved&quot;,&quot;rejected&quot;]"/>
+        <wa:variable name="paid" type="boolean"/>
+      </wa:variables>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_invoice-approval">
+      <bpmn:lane id="ap" name="Accounts payable">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>capture</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>tier</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>autoApprove</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="approvers" name="Approvers">
+        <bpmn:flowNodeRef>managerSign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>cfoSign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>tierJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>pay</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>payJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="treasury" name="Treasury">
+        <bpmn:flowNodeRef>paymentRun</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>markPaid</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="Invoice received">
+      <bpmn:extensionElements>
+        <wa:node kind="start"/>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>e_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="capture" name="Capture invoice">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="clerk">
+          <wa:field variable="supplier" label="Supplier (synthetic)" required="true"/>
+          <wa:field variable="amount" label="Amount (whole rupees)" required="true"/>
+          <wa:field variable="bankRef" label="Bank reference (restricted)" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_start</bpmn:incoming>
+      <bpmn:outgoing>e_captured</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="tier" name="Approval tier" gatewayDirection="Diverging" default="e_large">
+      <bpmn:extensionElements>
+        <wa:node kind="xorSplit" pairId="tierJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_captured</bpmn:incoming>
+      <bpmn:outgoing>e_small</bpmn:outgoing>
+      <bpmn:outgoing>e_medium</bpmn:outgoing>
+      <bpmn:outgoing>e_large</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="autoApprove" name="Auto-approve small invoice">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="approval" text="&quot;approved&quot;">{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:&quot;approved&quot;}</wa:assign>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_small</bpmn:incoming>
+      <bpmn:outgoing>e_auto_done</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:userTask id="managerSign" name="Budget owner sign-off">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="manager">
+          <wa:field variable="approval" label="Decision" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_medium</bpmn:incoming>
+      <bpmn:outgoing>e_manager_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="cfoSign" name="Finance director sign-off">
+      <bpmn:extensionElements>
+        <wa:node kind="human"/>
+        <wa:human role="finance">
+          <wa:field variable="approval" label="Decision" required="true"/>
+        </wa:human>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_large</bpmn:incoming>
+      <bpmn:outgoing>e_cfo_done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="tierJoin" name="Signed off" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="xorJoin" pairId="tier"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_auto_done</bpmn:incoming>
+      <bpmn:incoming>e_manager_done</bpmn:incoming>
+      <bpmn:incoming>e_cfo_done</bpmn:incoming>
+      <bpmn:outgoing>e_signed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="pay" name="Pay?" gatewayDirection="Diverging" default="e_no_pay">
+      <bpmn:extensionElements>
+        <wa:node kind="xorSplit" pairId="payJoin"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_signed</bpmn:incoming>
+      <bpmn:outgoing>e_pay</bpmn:outgoing>
+      <bpmn:outgoing>e_no_pay</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="paymentRun" name="Wait for payment run">
+      <bpmn:extensionElements>
+        <wa:node kind="delay"/>
+        <wa:delay durationMs="300000"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_pay</bpmn:incoming>
+      <bpmn:outgoing>e_run_due</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="markPaid" name="Mark paid">
+      <bpmn:extensionElements>
+        <wa:node kind="assignment"/>
+        <wa:assign target="paid" text="true">{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:true}</wa:assign>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_run_due</bpmn:incoming>
+      <bpmn:outgoing>e_paid</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="payJoin" name="Closed" gatewayDirection="Converging">
+      <bpmn:extensionElements>
+        <wa:node kind="xorJoin" pairId="pay"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_no_pay</bpmn:incoming>
+      <bpmn:incoming>e_paid</bpmn:incoming>
+      <bpmn:outgoing>e_closed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="end" name="Invoice closed">
+      <bpmn:extensionElements>
+        <wa:node kind="end"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e_closed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="e_start" sourceRef="start" targetRef="capture"/>
+    <bpmn:sequenceFlow id="e_captured" sourceRef="capture" targetRef="tier"/>
+    <bpmn:sequenceFlow id="e_small" sourceRef="tier" targetRef="autoApprove">
+      <bpmn:extensionElements><wa:guard priority="1">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;amount&quot;},&quot;op&quot;:&quot;le&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:10000}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>amount &lt;= 10000</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_medium" sourceRef="tier" targetRef="managerSign">
+      <bpmn:extensionElements><wa:guard priority="2">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;amount&quot;},&quot;op&quot;:&quot;le&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:250000}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>amount &lt;= 250000</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_large" sourceRef="tier" targetRef="cfoSign"/>
+    <bpmn:sequenceFlow id="e_auto_done" sourceRef="autoApprove" targetRef="tierJoin"/>
+    <bpmn:sequenceFlow id="e_manager_done" sourceRef="managerSign" targetRef="tierJoin"/>
+    <bpmn:sequenceFlow id="e_cfo_done" sourceRef="cfoSign" targetRef="tierJoin"/>
+    <bpmn:sequenceFlow id="e_signed" sourceRef="tierJoin" targetRef="pay"/>
+    <bpmn:sequenceFlow id="e_pay" sourceRef="pay" targetRef="paymentRun">
+      <bpmn:extensionElements><wa:guard priority="1">{&quot;k&quot;:&quot;bin&quot;,&quot;left&quot;:{&quot;k&quot;:&quot;var&quot;,&quot;name&quot;:&quot;approval&quot;},&quot;op&quot;:&quot;eq&quot;,&quot;right&quot;:{&quot;k&quot;:&quot;lit&quot;,&quot;value&quot;:&quot;approved&quot;}}</wa:guard></bpmn:extensionElements>
+      <bpmn:conditionExpression>approval == &quot;approved&quot;</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="e_no_pay" sourceRef="pay" targetRef="payJoin"/>
+    <bpmn:sequenceFlow id="e_run_due" sourceRef="paymentRun" targetRef="markPaid"/>
+    <bpmn:sequenceFlow id="e_paid" sourceRef="markPaid" targetRef="payJoin"/>
+    <bpmn:sequenceFlow id="e_closed" sourceRef="payJoin" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_invoice-approval">
+    <bpmndi:BPMNPlane id="Plane_invoice-approval" bpmnElement="Process_invoice_approval">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start"><dc:Bounds x="30" y="120" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_capture" bpmnElement="capture"><dc:Bounds x="110" y="114" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_tier" bpmnElement="tier"><dc:Bounds x="290" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_autoApprove" bpmnElement="autoApprove"><dc:Bounds x="400" y="0" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_managerSign" bpmnElement="managerSign"><dc:Bounds x="400" y="110" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_cfoSign" bpmnElement="cfoSign"><dc:Bounds x="400" y="220" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_tierJoin" bpmnElement="tierJoin"><dc:Bounds x="580" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_pay" bpmnElement="pay"><dc:Bounds x="680" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_paymentRun" bpmnElement="paymentRun"><dc:Bounds x="790" y="220" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_markPaid" bpmnElement="markPaid"><dc:Bounds x="960" y="220" width="132" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_payJoin" bpmnElement="payJoin"><dc:Bounds x="1130" y="112" width="56" height="56"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_end" bpmnElement="end"><dc:Bounds x="1240" y="120" width="44" height="44"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_e_start" bpmnElement="e_start"><di:waypoint x="74" y="142"/><di:waypoint x="110" y="142"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_captured" bpmnElement="e_captured"><di:waypoint x="242" y="142"/><di:waypoint x="290" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_small" bpmnElement="e_small"><di:waypoint x="346" y="140"/><di:waypoint x="400" y="28"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_medium" bpmnElement="e_medium"><di:waypoint x="346" y="140"/><di:waypoint x="400" y="138"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_large" bpmnElement="e_large"><di:waypoint x="346" y="140"/><di:waypoint x="400" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_auto_done" bpmnElement="e_auto_done"><di:waypoint x="532" y="28"/><di:waypoint x="580" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_manager_done" bpmnElement="e_manager_done"><di:waypoint x="532" y="138"/><di:waypoint x="580" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_cfo_done" bpmnElement="e_cfo_done"><di:waypoint x="532" y="248"/><di:waypoint x="580" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_signed" bpmnElement="e_signed"><di:waypoint x="636" y="140"/><di:waypoint x="680" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_pay" bpmnElement="e_pay"><di:waypoint x="736" y="140"/><di:waypoint x="790" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_no_pay" bpmnElement="e_no_pay"><di:waypoint x="736" y="140"/><di:waypoint x="1130" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_run_due" bpmnElement="e_run_due"><di:waypoint x="922" y="248"/><di:waypoint x="960" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_paid" bpmnElement="e_paid"><di:waypoint x="1092" y="248"/><di:waypoint x="1130" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_e_closed" bpmnElement="e_closed"><di:waypoint x="1186" y="140"/><di:waypoint x="1240" y="142"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

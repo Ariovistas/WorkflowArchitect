@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic hostile sample: a DOCTYPE with an entity. The importer must refuse it before
+     reading anything else, so entity expansion and external lookups can never happen. -->
+<!DOCTYPE bpmn:definitions [
+  <!ENTITY boom "boom boom boom boom boom boom boom boom">
+]>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D" targetNamespace="urn:example:test">
+  <bpmn:process id="P" name="&boom;"><bpmn:startEvent id="s"/></bpmn:process>
+</bpmn:definitions>

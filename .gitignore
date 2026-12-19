@@ -1,0 +1,12 @@
+node_modules/
+dist/
+apps/web/dist/
+apps/web/.angular/
+.workflowarchitect-data/
+workflowarchitect-demo-out/
+*.log
+.DS_Store
+*.tmp
+.env
+.e2e-data/
+e2e/out/
